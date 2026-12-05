@@ -66,6 +66,28 @@ jobs:
           sudo apt-get install -y -o Dir::Etc::sourcelist="sources.list.d/bullseye-compat.list" -o Dir::Etc::sourceparts="-" libssl1.1
           command -v ld.lld
           ldconfig -p | grep libssl.so.1.1
+      - name: Stage OpenOrbis runtime modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          SAMPLE_MODULE="$(find "$OO_PS4_TOOLCHAIN/samples" -type f -path '*/sce_module/libc.prx' -print -quit)"
+          if [ -z "$SAMPLE_MODULE" ]; then
+            echo "OpenOrbis runtime modules were not found in the pinned toolchain samples."
+            exit 1
+          fi
+          MODULE_DIR="$(dirname "$SAMPLE_MODULE")"
+          RIGHT_MODULE="$(find "$OO_PS4_TOOLCHAIN/samples" -type f -path '*/sce_sys/about/right.sprx' -print -quit)"
+          test -s "$MODULE_DIR/libc.prx"
+          test -s "$MODULE_DIR/libSceFios2.prx"
+          test -n "$RIGHT_MODULE"
+          test -s "$RIGHT_MODULE"
+          mkdir -p src/ChessStation/sce_module src/ChessStation/sce_sys/about
+          cp "$MODULE_DIR/libc.prx" src/ChessStation/sce_module/libc.prx
+          cp "$MODULE_DIR/libSceFios2.prx" src/ChessStation/sce_module/libSceFios2.prx
+          cp "$RIGHT_MODULE" src/ChessStation/sce_sys/about/right.sprx
+          test -s src/ChessStation/sce_module/libc.prx
+          test -s src/ChessStation/sce_module/libSceFios2.prx
+          test -s src/ChessStation/sce_sys/about/right.sprx
       - name: Generate original ICON0
         run: python3 tools/make_icon.py
       - name: Build native application and PKG
