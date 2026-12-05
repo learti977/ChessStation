@@ -61,7 +61,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y lld
-          echo "deb [trusted=yes] http://old-releases.ubuntu.com/ubuntu focal main" | sudo tee /etc/apt/sources.list.d/focal-compat.list
+          echo "deb [arch=amd64 trusted=yes] https://old-releases.ubuntu.com/ubuntu focal main" | sudo tee /etc/apt/sources.list.d/focal-compat.list
           sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/focal-compat.list" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           sudo apt-get install -y -o Dir::Etc::sourcelist="sources.list.d/focal-compat.list" -o Dir::Etc::sourceparts="-" libssl1.1
           command -v ld.lld
