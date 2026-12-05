@@ -74,6 +74,7 @@ jobs:
           test -f "$OO_PS4_TOOLCHAIN/link.x"
           test -f "$OO_PS4_TOOLCHAIN/samples/_common/graphics.cpp"
           make -C src/ChessStation
+          test -s src/ChessStation/eboot.bin
           PKG="src/ChessStation/IV0000-CHES00001_00-CHESSSTATION0000.pkg"
           test -s "$PKG"
           echo "Built package: $PKG"
