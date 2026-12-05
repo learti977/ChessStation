@@ -60,6 +60,38 @@ static void drawChar(Scene2D* scene,char ch,int x,int y,int scale,Color color) {
 static void drawText(Scene2D* scene,const char* text,int x,int y,int scale,Color color) {
     for(int i=0;text[i];++i) drawChar(scene,text[i],x+i*6*scale,y,scale,color);
 }
+
+// Compact original pixel-art silhouettes: each piece has its own recognizable shape.
+static void drawPiece(Scene2D* scene,char piece,int x,int y,Color fill,Color outline) {
+    static const uint16_t shapes[6][12]={
+        {0x000,0x180,0x3C0,0x3C0,0x180,0x180,0x3C0,0x7E0,0x7E0,0xFF0,0xFF0,0x000}, // pawn
+        {0x000,0x660,0x660,0x3C0,0x3C0,0x7E0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // bishop
+        {0x000,0x660,0x660,0x3C0,0x3C0,0x7E0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // knight base (head added below)
+        {0x000,0x000,0xFF0,0x990,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0x000}, // rook
+        {0x000,0x180,0x3C0,0x7E0,0xDB0,0xFF0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // queen
+        {0x000,0x180,0x3C0,0x7E0,0x7E0,0xFF0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}  // king
+    };
+    const char p=(piece>='a'&&piece<='z')?(char)(piece-'a'+'A'):piece;
+    int type=0;
+    switch(p) { case 'P':type=0;break; case 'B':type=1;break; case 'N':type=2;break;
+                case 'R':type=3;break; case 'Q':type=4;break; case 'K':type=5;break; default:return; }
+    for(int r=0;r<12;++r) for(int col=0;col<12;++col) {
+        bool on=(shapes[type][r] & (1u << (11-col)))!=0;
+        if(type==2 && r<6) on=(r==0?(col>=3&&col<=8):r==1?(col>=2&&col<=9):r==2?(col>=1&&col<=9):r==3?(col>=1&&col<=8):r==4?(col>=2&&col<=7):r==5?(col>=4&&col<=7):false);
+        if(type==1 && r>=1&&r<=4&&col==6) on=false;
+        if(type==5 && r==0) on=(col>=4&&col<=7);
+        if(on) scene->DrawRectangle(x+col*5,y+r*5,5,5,outline);
+    }
+    for(int r=0;r<12;++r) for(int col=0;col<12;++col) {
+        bool on=(shapes[type][r] & (1u << (11-col)))!=0;
+        if(type==2 && r<6) on=(r==0?(col>=3&&col<=8):r==1?(col>=2&&col<=9):r==2?(col>=1&&col<=9):r==3?(col>=1&&col<=8):r==4?(col>=2&&col<=7):r==5?(col>=4&&col<=7):false);
+        if(type==1 && r>=1&&r<=4&&col==6) on=false;
+        if(type==5 && r==0) on=(col>=4&&col<=7);
+        if(on && r>0 && col>0 && col<11 && !(shapes[type][r] & (1u << (11-col-1))) && !(shapes[type][r-1] & (1u << (11-col))))
+            scene->DrawRectangle(x+col*5+1,y+r*5+1,3,3,fill);
+    }
+    if(type==5) scene->DrawRectangle(x+25,y-5,10,5,fill);
+}
 static void border(Scene2D* scene,int x,int y,int w,int h,int t,Color c) {
     scene->DrawRectangle(x,y,w,t,c); scene->DrawRectangle(x,y+h-t,w,t,c);
     scene->DrawRectangle(x,y,t,h,c); scene->DrawRectangle(x+w-t,y,t,h,c);
@@ -78,10 +110,8 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
         const char p=game.pieceAt(index);
         if(p!='.') {
             const bool wp=p>='A'&&p<='Z';
-            const char label=(char)(p>='a'&&p<='z'?p-'a'+'A':p);
-            const int px=x+29, py=y+19, scale=8;
-            drawChar(scene,label,px+2,py+2,scale,rgb(5,7,9));
-            drawChar(scene,label,px,py,scale,wp?whitePiece:blackPiece);
+            const int px=x+20, py=y+20;
+            drawPiece(scene,p,px,py,wp?whitePiece:blackPiece,wp?rgb(39,45,43):rgb(220,224,211));
         }
     }
     for(int i=0;i<8;++i) {
