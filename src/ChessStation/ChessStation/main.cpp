@@ -97,6 +97,7 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
     const Color bg=rgb(17,22,31), light=rgb(224,211,185), dark=rgb(92,112,105);
     const Color whitePiece=rgb(248,246,230), blackPiece=rgb(21,29,34);
     scene->FrameBufferFill(bg);
+    const auto legalHints=(selected>=0)?game.legalMovesFrom(selected):std::vector<chess::Move>{};
     drawText(scene,"CHESSSTATION",BOARD_X,30,7,rgb(238,194,105));
     drawText(scene,"LOCAL BUILD - PS4",BOARD_X+590,44,3,rgb(151,168,177));
     for(int r=0;r<8;++r) for(int c=0;c<8;++c) {
@@ -106,8 +107,7 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
         scene->DrawRectangle(x,y,SQUARE,SQUARE,squareColor);
         if(boardIndex==selected) border(scene,x+2,y+2,SQUARE-4,SQUARE-4,5,rgb(235,185,69));
         if(selected>=0) {
-            const auto legal=game.legalMovesFrom(selected);
-            for(const auto& move:legal) if(move.to==boardIndex) {
+            for(const auto& move:legalHints) if(move.to==boardIndex) {
                 border(scene,x+5,y+5,SQUARE-10,SQUARE-10,5,rgb(91,214,164));
                 scene->DrawRectangle(x+44,y+44,12,12,rgb(91,214,164));
                 break;
