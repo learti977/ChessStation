@@ -105,6 +105,14 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
         const Color squareColor=((r+c)&1)?dark:light;
         scene->DrawRectangle(x,y,SQUARE,SQUARE,squareColor);
         if(boardIndex==selected) border(scene,x+2,y+2,SQUARE-4,SQUARE-4,5,rgb(235,185,69));
+        if(selected>=0) {
+            const auto legal=game.legalMovesFrom(selected);
+            for(const auto& move:legal) if(move.to==boardIndex) {
+                border(scene,x+5,y+5,SQUARE-10,SQUARE-10,5,rgb(91,214,164));
+                scene->DrawRectangle(x+44,y+44,12,12,rgb(91,214,164));
+                break;
+            }
+        }
         if(boardIndex==cursor) border(scene,x+7,y+7,SQUARE-14,SQUARE-14,4,rgb(90,206,171));
         const char p=game.pieceAt(boardIndex);
         if(p!='.') drawPieceImage(scene,p,x+12,y+12,squareColor);
@@ -121,9 +129,10 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
     if(game.checkmate()) drawText(scene,"CHECKMATE",panelX,290,5,rgb(240,110,110));
     else if(game.stalemate()) drawText(scene,"STALEMATE",panelX,290,5,rgb(240,190,110));
     else if(game.inCheck(game.sideToMove())) drawText(scene,"CHECK",panelX,290,5,rgb(240,110,110));
-    drawText(scene,"D-PAD  MOVE CURSOR",panelX,430,3,rgb(174,190,197));
-    drawText(scene,"CROSS  SELECT / MOVE",panelX,475,3,rgb(174,190,197));
-    drawText(scene,"CIRCLE CANCEL SELECTION",panelX,520,3,rgb(174,190,197));
+    drawText(scene,"D-PAD OR TOUCHPAD SELECT",panelX,430,3,rgb(174,190,197));
+    drawText(scene,"CROSS OR TOUCH TAP PICK",panelX,475,3,rgb(174,190,197));
+    drawText(scene,"GREEN = LEGAL DESTINATION",panelX,520,3,rgb(91,214,164));
+    drawText(scene,"CIRCLE CANCEL SELECTION",panelX,565,3,rgb(174,190,197));
     drawText(scene,"OPTIONS NEW GAME",panelX,565,3,rgb(174,190,197));
     drawText(scene,"TWO PLAYER LOCAL",panelX,700,4,rgb(238,194,105));
     drawText(scene,"ONLINE AND ENGINE MODES",panelX,755,3,rgb(174,190,197));
@@ -180,6 +189,7 @@ int main() {
     // Offline games always keep White at the bottom.
     bool onlineBlackPerspective=false;
     uint32_t previous=0;
+    bool touchWasDown=false;
     int frame=0;
     for(;;) {
         if(pad>=0) {
@@ -188,6 +198,20 @@ int main() {
                 const uint32_t buttons=(uint32_t)data.buttons;
                 const uint32_t pressed=buttons & ~previous;
                 previous=buttons;
+                const bool touchDown=(data.touch.fingers>0);
+                const bool touchTap=touchDown && !touchWasDown;
+                touchWasDown=touchDown;
+                int touchSquare=-1;
+                if(touchTap) {
+                    const int tx=(int)data.touch.touch[0].x;
+                    const int ty=(int)data.touch.touch[0].y;
+                    if(tx>=BOARD_X && tx<BOARD_X+8*SQUARE && ty>=BOARD_Y && ty<BOARD_Y+8*SQUARE) {
+                        const int col=(tx-BOARD_X)/SQUARE, row=(ty-BOARD_Y)/SQUARE;
+                        const int viewIndex=row*8+col;
+                        touchSquare=onlineBlackPerspective?63-viewIndex:viewIndex;
+                    }
+                }
+                const bool selectPressed=(pressed & ORBIS_PAD_BUTTON_CROSS) || (touchTap && touchSquare>=0);
                 if(screen==0) {
                     if(pressed & ORBIS_PAD_BUTTON_UP) menuCursor=(menuCursor+2)%3;
                     if(pressed & ORBIS_PAD_BUTTON_DOWN) menuCursor=(menuCursor+1)%3;
@@ -210,18 +234,20 @@ int main() {
                         else screen=0;
                     }
                     if(pressed & ORBIS_PAD_BUTTON_OPTIONS) { game.reset(); selected=-1; cursor=52; }
-                    if(pressed & ORBIS_PAD_BUTTON_CROSS && !game.checkmate() && !game.stalemate()) {
-                    if(selected<0) {
-                        const char p=game.pieceAt(cursor);
-                        const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
-                        if(mine) selected=cursor;
-                    } else if(cursor==selected) selected=-1;
-                    else if(game.tryMove(selected,cursor)) selected=-1;
-                    else {
-                        const char p=game.pieceAt(cursor);
-                        const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
-                        selected=mine?cursor:-1;
-                    }
+                    if(touchSquare>=0) cursor=touchSquare;
+                    if(selectPressed && !game.checkmate() && !game.stalemate()) {
+                        const int target=touchSquare>=0?touchSquare:cursor;
+                        if(selected<0) {
+                            const char p=game.pieceAt(target);
+                            const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
+                            if(mine) selected=target;
+                        } else if(target==selected) selected=-1;
+                        else if(game.tryMove(selected,target)) selected=-1;
+                        else {
+                            const char p=game.pieceAt(target);
+                            const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
+                            selected=mine?target:-1;
+                        }
                     }
                 }
             }
