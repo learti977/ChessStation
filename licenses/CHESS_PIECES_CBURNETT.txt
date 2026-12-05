@@ -1,0 +1,19 @@
+ChessStation chess-piece artwork attribution
+
+The 12 chess-piece SVG images are the Cburnett set by Colin M. L. Burnett,
+obtained from Wikimedia Commons:
+https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces
+
+The files used are Chess_klt45.svg, Chess_qlt45.svg, Chess_rlt45.svg,
+Chess_blt45.svg, Chess_nlt45.svg, Chess_plt45.svg and their dark-side
+counterparts ending in dt45.svg.
+
+The artwork is available under multiple licenses, including the 3-clause
+BSD License and Creative Commons Attribution-ShareAlike 3.0 Unported.
+ChessStation uses the BSD 3-Clause License option. The artwork is attributed
+to Colin M. L. Burnett (Cburnett). The SVGs are converted to 45x45 RGBA
+pixels and embedded into the application during the build.
+
+Source/license examples:
+https://commons.wikimedia.org/wiki/File:Chess_klt45.svg
+https://commons.wikimedia.org/wiki/File:Chess_kdt45.svg
