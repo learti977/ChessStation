@@ -9,7 +9,7 @@
 #include "graphics.h"
 #include "chess.hpp"
 
-static std::stringstream debugLogStream;
+std::stringstream debugLogStream;
 static constexpr int W=1920, H=1080, SQUARE=100, BOARD_X=140, BOARD_Y=110;
 
 static Color rgb(int r,int g,int b) { return Color{(uint8_t)r,(uint8_t)g,(uint8_t)b}; }
@@ -66,11 +66,10 @@ static void border(Scene2D* scene,int x,int y,int w,int h,int t,Color c) {
 }
 static void render(Scene2D* scene,const chess::Game& game,int cursor,int selected) {
     const Color bg=rgb(17,22,31), light=rgb(224,211,185), dark=rgb(92,112,105);
-    const Color ink=rgb(25,31,38), whitePiece=rgb(248,246,230), blackPiece=rgb(21,29,34);
+    const Color whitePiece=rgb(248,246,230), blackPiece=rgb(21,29,34);
     scene->FrameBufferFill(bg);
     drawText(scene,"CHESSSTATION",BOARD_X,30,7,rgb(238,194,105));
     drawText(scene,"LOCAL BUILD - PS4",BOARD_X+590,44,3,rgb(151,168,177));
-
     for(int r=0;r<8;++r) for(int c=0;c<8;++c) {
         const int x=BOARD_X+c*SQUARE, y=BOARD_Y+r*SQUARE, index=r*8+c;
         scene->DrawRectangle(x,y,SQUARE,SQUARE,((r+c)&1)?dark:light);
@@ -85,13 +84,11 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
             drawChar(scene,label,px,py,scale,wp?whitePiece:blackPiece);
         }
     }
-
     for(int i=0;i<8;++i) {
         char file[2]={(char)('A'+i),0}, rank[2]={(char)('8'-i),0};
         drawText(scene,file,BOARD_X+i*SQUARE+42,BOARD_Y+8*SQUARE+12,3,rgb(198,207,204));
         drawText(scene,rank,BOARD_X-27,BOARD_Y+i*SQUARE+43,3,rgb(198,207,204));
     }
-
     const int panelX=1050;
     drawText(scene,"GAME",panelX,150,6,rgb(238,194,105));
     drawText(scene,game.sideToMove()==chess::Side::White?"WHITE TO MOVE":"BLACK TO MOVE",panelX,220,4,rgb(235,239,231));
@@ -111,15 +108,13 @@ int main() {
     setvbuf(stdout,nullptr,_IONBF,0);
     Scene2D scene(W,H,4);
     if(!scene.Init(0xC000000,2)) { printf("ChessStation: video init failed\n"); for(;;) sceKernelUsleep(1000000); }
-
-    if(scePadInit()!=0) { printf("ChessStation: pad init failed\n"); }
+    if(scePadInit()!=0) printf("ChessStation: pad init failed\n");
     OrbisUserServiceInitializeParams params{};
     params.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
     sceUserServiceInitialize(&params);
     int userId=0;
     sceUserServiceGetInitialUser(&userId);
     const int pad=scePadOpen(userId,0,0,nullptr);
-
     chess::Game game;
     int cursor=52, selected=-1;
     uint32_t previous=0;
