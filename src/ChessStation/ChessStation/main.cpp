@@ -104,6 +104,38 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
     drawText(scene,"ARE NOT IN THIS BUILD",panelX,795,3,rgb(174,190,197));
 }
 
+
+static void renderStartup(Scene2D* scene,int cursor) {
+    scene->FrameBufferFill(rgb(17,22,31));
+    drawText(scene,"CHESSSTATION",490,175,10,rgb(238,194,105));
+    drawText(scene,"CHESS ON YOUR PS4",650,300,4,rgb(151,168,177));
+    const char* items[3]={"PLAY OFFLINE","PLAY ONLINE","SETTINGS"};
+    for(int i=0;i<3;++i) {
+        const int y=455+i*115;
+        const Color c=(i==cursor)?rgb(238,194,105):rgb(220,226,222);
+        if(i==cursor) {
+            scene->DrawRectangle(560,y-20,800,78,rgb(39,49,60));
+            border(scene,560,y-20,800,78,3,rgb(238,194,105));
+        }
+        drawText(scene,items[i],690,y,5,c);
+    }
+    drawText(scene,"D-PAD SELECT    CROSS CONFIRM",585,900,3,rgb(151,168,177));
+}
+static void renderInfo(Scene2D* scene,bool settings) {
+    scene->FrameBufferFill(rgb(17,22,31));
+    drawText(scene,"CHESSSTATION",490,175,10,rgb(238,194,105));
+    if(settings) {
+        drawText(scene,"SETTINGS",760,390,6,rgb(238,194,105));
+        drawText(scene,"STARTUP: SHOW MENU",650,520,4,rgb(220,226,222));
+        drawText(scene,"ONLINE PROVIDER: LICHESS ONLY",510,600,3,rgb(151,168,177));
+    } else {
+        drawText(scene,"ONLINE PLAY",700,390,6,rgb(238,194,105));
+        drawText(scene,"LICHESS CONNECTION IS NOT READY YET",420,520,4,rgb(220,226,222));
+        drawText(scene,"OFFLINE CHESS IS AVAILABLE NOW",500,600,3,rgb(151,168,177));
+    }
+    drawText(scene,"CIRCLE BACK TO MENU",650,850,3,rgb(151,168,177));
+}
+
 int main() {
     setvbuf(stdout,nullptr,_IONBF,0);
     auto scene = new Scene2D(W,H,4);
@@ -116,6 +148,7 @@ int main() {
     sceUserServiceGetInitialUser(&userId);
     const int pad=scePadOpen(userId,0,0,nullptr);
     chess::Game game;
+    int screen=0, menuCursor=0;
     int cursor=52, selected=-1;
     uint32_t previous=0;
     int frame=0;
@@ -126,13 +159,27 @@ int main() {
                 const uint32_t buttons=(uint32_t)data.buttons;
                 const uint32_t pressed=buttons & ~previous;
                 previous=buttons;
-                if(pressed & ORBIS_PAD_BUTTON_UP) cursor=(cursor/8>0)?cursor-8:cursor;
-                if(pressed & ORBIS_PAD_BUTTON_DOWN) cursor=(cursor/8<7)?cursor+8:cursor;
-                if(pressed & ORBIS_PAD_BUTTON_LEFT) cursor=(cursor%8>0)?cursor-1:cursor;
-                if(pressed & ORBIS_PAD_BUTTON_RIGHT) cursor=(cursor%8<7)?cursor+1:cursor;
-                if(pressed & ORBIS_PAD_BUTTON_CIRCLE) selected=-1;
-                if(pressed & ORBIS_PAD_BUTTON_OPTIONS) { game.reset(); selected=-1; cursor=52; }
-                if(pressed & ORBIS_PAD_BUTTON_CROSS && !game.checkmate() && !game.stalemate()) {
+                if(screen==0) {
+                    if(pressed & ORBIS_PAD_BUTTON_UP) menuCursor=(menuCursor+2)%3;
+                    if(pressed & ORBIS_PAD_BUTTON_DOWN) menuCursor=(menuCursor+1)%3;
+                    if(pressed & ORBIS_PAD_BUTTON_CROSS) {
+                        if(menuCursor==0) { game.reset(); selected=-1; cursor=52; screen=1; }
+                        else if(menuCursor==1) screen=2;
+                        else screen=3;
+                    }
+                } else if(screen==2 || screen==3) {
+                    if(pressed & ORBIS_PAD_BUTTON_CIRCLE) screen=0;
+                } else {
+                    if(pressed & ORBIS_PAD_BUTTON_UP) cursor=(cursor/8>0)?cursor-8:cursor;
+                    if(pressed & ORBIS_PAD_BUTTON_DOWN) cursor=(cursor/8<7)?cursor+8:cursor;
+                    if(pressed & ORBIS_PAD_BUTTON_LEFT) cursor=(cursor%8>0)?cursor-1:cursor;
+                    if(pressed & ORBIS_PAD_BUTTON_RIGHT) cursor=(cursor%8<7)?cursor+1:cursor;
+                    if(pressed & ORBIS_PAD_BUTTON_CIRCLE) {
+                        if(selected>=0) selected=-1;
+                        else screen=0;
+                    }
+                    if(pressed & ORBIS_PAD_BUTTON_OPTIONS) { game.reset(); selected=-1; cursor=52; }
+                    if(pressed & ORBIS_PAD_BUTTON_CROSS && !game.checkmate() && !game.stalemate()) {
                     if(selected<0) {
                         const char p=game.pieceAt(cursor);
                         const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
@@ -144,10 +191,14 @@ int main() {
                         const bool mine=game.sideToMove()==chess::Side::White?(p>='A'&&p<='Z'):(p>='a'&&p<='z');
                         selected=mine?cursor:-1;
                     }
+                    }
                 }
             }
         }
-        render(scene,game,cursor,selected);
+        if(screen==0) renderStartup(scene,menuCursor);
+        else if(screen==2) renderInfo(scene,false);
+        else if(screen==3) renderInfo(scene,true);
+        else render(scene,game,cursor,selected);
         scene->SubmitFlip(frame);
         scene->FrameWait(frame);
         scene->FrameBufferSwap();
