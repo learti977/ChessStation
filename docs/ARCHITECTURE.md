@@ -14,17 +14,22 @@
 4. Host-side tests for the initial 20 legal moves, the 400-node depth-two move tree and a short
    opening sequence.
 
-## Planned modules
-1. Move history, clocks, settings and improved accessibility.
-2. Offline engine and coach; keep engine assistance out of human online games where prohibited.
-3. Lichess adapter using the documented Board API, OAuth, game events, moves, chat and resign.
-4. Chess.com official website launch route; PubAPI only for public read-only data.
-5. Session store and recovery coordinator.
+## Planned full-version modules
+1. Startup screen with Play Offline, Play Online (Lichess only), and Settings.
+2. Optional preferred startup destination; offline play remains available without an account.
+3. Official Lichess OAuth connection, secure token storage, account status and logout.
+4. Move history, clocks, settings and improved accessibility.
+5. Offline engine and coach; keep engine assistance out of human online games where prohibited.
+6. Lichess adapter using the documented Board API, game events, legal move submission, chat and resign.
+7. Session store and recovery coordinator.
+
+See [STARTUP_FLOW.md](STARTUP_FLOW.md) for the full startup and login requirements.
 
 ## Boundaries
+- Lichess is the only supported online platform in the initial full version; Chess.com is out of scope for now.
 - Only one online session may be active at a time.
 - Do not provide engine suggestions, move automation or premove assistance during human online
   play where the platform's fair-play rules prohibit it.
-- Do not scrape undocumented Chess.com endpoints or automate its website.
+- Use only documented Lichess APIs and follow its authorization and rate-limit requirements.
 - UI branding and assets must be original, not copied from Chess.com or Lichess.
 - Forced process termination or power loss cannot reliably run exit cleanup code.
