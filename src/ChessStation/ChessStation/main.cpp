@@ -87,8 +87,7 @@ static void drawPiece(Scene2D* scene,char piece,int x,int y,Color fill,Color out
         if(type==2 && r<6) on=(r==0?(col>=3&&col<=8):r==1?(col>=2&&col<=9):r==2?(col>=1&&col<=9):r==3?(col>=1&&col<=8):r==4?(col>=2&&col<=7):r==5?(col>=4&&col<=7):false);
         if(type==1 && r>=1&&r<=4&&col==6) on=false;
         if(type==5 && r==0) on=(col>=4&&col<=7);
-        if(on && r>0 && col>0 && col<11 && !(shapes[type][r] & (1u << (11-col-1))) && !(shapes[type][r-1] & (1u << (11-col))))
-            scene->DrawRectangle(x+col*5+1,y+r*5+1,3,3,fill);
+        if(on) scene->DrawRectangle(x+col*5+1,y+r*5+1,3,3,fill);
     }
     if(type==5) scene->DrawRectangle(x+25,y-5,10,5,fill);
 }
