@@ -106,8 +106,8 @@ static void render(Scene2D* scene,const chess::Game& game,int cursor,int selecte
 
 int main() {
     setvbuf(stdout,nullptr,_IONBF,0);
-    Scene2D scene(W,H,4);
-    if(!scene.Init(0xC000000,2)) { printf("ChessStation: video init failed\n"); for(;;) sceKernelUsleep(1000000); }
+    auto scene = new Scene2D(W,H,4);
+    if(!scene->Init(0xC000000,2)) { printf("ChessStation: video init failed\n"); for(;;) sceKernelUsleep(1000000); }
     if(scePadInit()!=0) printf("ChessStation: pad init failed\n");
     OrbisUserServiceInitializeParams params{};
     params.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
@@ -147,10 +147,10 @@ int main() {
                 }
             }
         }
-        render(&scene,game,cursor,selected);
-        scene.SubmitFlip(frame);
-        scene.FrameWait(frame);
-        scene.FrameBufferSwap();
+        render(scene,game,cursor,selected);
+        scene->SubmitFlip(frame);
+        scene->FrameWait(frame);
+        scene->FrameBufferSwap();
         ++frame;
     }
     return 0;
