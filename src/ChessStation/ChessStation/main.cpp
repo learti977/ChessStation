@@ -8,6 +8,7 @@
 #include <sstream>
 #include "graphics.h"
 #include "chess.hpp"
+#include "piece_assets.hpp"
 
 std::stringstream debugLogStream;
 static constexpr int W=1920, H=1080, SQUARE=100, BOARD_X=140, BOARD_Y=110;
@@ -61,60 +62,56 @@ static void drawText(Scene2D* scene,const char* text,int x,int y,int scale,Color
     for(int i=0;text[i];++i) drawChar(scene,text[i],x+i*6*scale,y,scale,color);
 }
 
-// Compact original pixel-art silhouettes: each piece has its own recognizable shape.
-static void drawPiece(Scene2D* scene,char piece,int x,int y,Color fill,Color outline) {
-    static const uint16_t shapes[6][12]={
-        {0x000,0x180,0x3C0,0x3C0,0x180,0x180,0x3C0,0x7E0,0x7E0,0xFF0,0xFF0,0x000}, // pawn
-        {0x000,0x660,0x660,0x3C0,0x3C0,0x7E0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // bishop
-        {0x000,0x660,0x660,0x3C0,0x3C0,0x7E0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // knight base (head added below)
-        {0x000,0x000,0xFF0,0x990,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0xFF0,0x000}, // rook
-        {0x000,0x180,0x3C0,0x7E0,0xDB0,0xFF0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}, // queen
-        {0x000,0x180,0x3C0,0x7E0,0x7E0,0xFF0,0x7E0,0x7E0,0xFF0,0xFF0,0xFF0,0x000}  // king
-    };
+// Piece images are embedded in the executable by the build step.
+static void drawPieceImage(Scene2D* scene,char piece,int x,int y,Color background) {
     const char p=(piece>='a'&&piece<='z')?(char)(piece-'a'+'A'):piece;
-    int type=0;
-    switch(p) { case 'P':type=0;break; case 'B':type=1;break; case 'N':type=2;break;
-                case 'R':type=3;break; case 'Q':type=4;break; case 'K':type=5;break; default:return; }
-    for(int r=0;r<12;++r) for(int col=0;col<12;++col) {
-        bool on=(shapes[type][r] & (1u << (11-col)))!=0;
-        if(type==2 && r<6) on=(r==0?(col>=3&&col<=8):r==1?(col>=2&&col<=9):r==2?(col>=1&&col<=9):r==3?(col>=1&&col<=8):r==4?(col>=2&&col<=7):r==5?(col>=4&&col<=7):false);
-        if(type==1 && r>=1&&r<=4&&col==6) on=false;
-        if(type==5 && r==0) on=(col>=4&&col<=7);
-        if(on) scene->DrawRectangle(x+col*5,y+r*5,5,5,outline);
+    int asset=-1;
+    switch(p) {
+        case 'K': asset=(piece>='a'&&piece<='z')?6:0; break;
+        case 'Q': asset=(piece>='a'&&piece<='z')?7:1; break;
+        case 'R': asset=(piece>='a'&&piece<='z')?8:2; break;
+        case 'B': asset=(piece>='a'&&piece<='z')?9:3; break;
+        case 'N': asset=(piece>='a'&&piece<='z')?10:4; break;
+        case 'P': asset=(piece>='a'&&piece<='z')?11:5; break;
+        default: return;
     }
-    for(int r=0;r<12;++r) for(int col=0;col<12;++col) {
-        bool on=(shapes[type][r] & (1u << (11-col)))!=0;
-        if(type==2 && r<6) on=(r==0?(col>=3&&col<=8):r==1?(col>=2&&col<=9):r==2?(col>=1&&col<=9):r==3?(col>=1&&col<=8):r==4?(col>=2&&col<=7):r==5?(col>=4&&col<=7):false);
-        if(type==1 && r>=1&&r<=4&&col==6) on=false;
-        if(type==5 && r==0) on=(col>=4&&col<=7);
-        if(on) scene->DrawRectangle(x+col*5+1,y+r*5+1,3,3,fill);
+    constexpr int sourceSize=45, drawSize=76;
+    const uint8_t* pixels=CHESS_PIECE_RGBA[asset];
+    for(int py=0;py<drawSize;++py) for(int px=0;px<drawSize;++px) {
+        const int sx=px*sourceSize/drawSize, sy=py*sourceSize/drawSize;
+        const int offset=(sy*sourceSize+sx)*4;
+        const int alpha=pixels[offset+3];
+        if(alpha==0) continue;
+        const int inv=255-alpha;
+        const uint8_t r=(uint8_t)((pixels[offset]*alpha+background.r*inv)/255);
+        const uint8_t g=(uint8_t)((pixels[offset+1]*alpha+background.g*inv)/255);
+        const uint8_t blue=(uint8_t)((pixels[offset+2]*alpha+background.b*inv)/255);
+        scene->DrawPixel(x+px,y+py,rgb(r,g,blue));
     }
-    if(type==5) scene->DrawRectangle(x+25,y-5,10,5,fill);
 }
 static void border(Scene2D* scene,int x,int y,int w,int h,int t,Color c) {
     scene->DrawRectangle(x,y,w,t,c); scene->DrawRectangle(x,y+h-t,w,t,c);
     scene->DrawRectangle(x,y,t,h,c); scene->DrawRectangle(x+w-t,y,t,h,c);
 }
-static void render(Scene2D* scene,const chess::Game& game,int cursor,int selected) {
+static void render(Scene2D* scene,const chess::Game& game,int cursor,int selected,bool flipBoard=false) {
     const Color bg=rgb(17,22,31), light=rgb(224,211,185), dark=rgb(92,112,105);
     const Color whitePiece=rgb(248,246,230), blackPiece=rgb(21,29,34);
     scene->FrameBufferFill(bg);
     drawText(scene,"CHESSSTATION",BOARD_X,30,7,rgb(238,194,105));
     drawText(scene,"LOCAL BUILD - PS4",BOARD_X+590,44,3,rgb(151,168,177));
     for(int r=0;r<8;++r) for(int c=0;c<8;++c) {
-        const int x=BOARD_X+c*SQUARE, y=BOARD_Y+r*SQUARE, index=r*8+c;
-        scene->DrawRectangle(x,y,SQUARE,SQUARE,((r+c)&1)?dark:light);
-        if(index==selected) border(scene,x+2,y+2,SQUARE-4,SQUARE-4,5,rgb(235,185,69));
-        if(index==cursor) border(scene,x+7,y+7,SQUARE-14,SQUARE-14,4,rgb(90,206,171));
-        const char p=game.pieceAt(index);
-        if(p!='.') {
-            const bool wp=p>='A'&&p<='Z';
-            const int px=x+20, py=y+20;
-            drawPiece(scene,p,px,py,wp?whitePiece:blackPiece,wp?rgb(39,45,43):rgb(220,224,211));
-        }
+        const int x=BOARD_X+c*SQUARE, y=BOARD_Y+r*SQUARE;
+        const int boardIndex=flipBoard?(7-r)*8+(7-c):r*8+c;
+        const Color squareColor=((r+c)&1)?dark:light;
+        scene->DrawRectangle(x,y,SQUARE,SQUARE,squareColor);
+        if(boardIndex==selected) border(scene,x+2,y+2,SQUARE-4,SQUARE-4,5,rgb(235,185,69));
+        if(boardIndex==cursor) border(scene,x+7,y+7,SQUARE-14,SQUARE-14,4,rgb(90,206,171));
+        const char p=game.pieceAt(boardIndex);
+        if(p!='.') drawPieceImage(scene,p,x+12,y+12,squareColor);
     }
     for(int i=0;i<8;++i) {
-        char file[2]={(char)('A'+i),0}, rank[2]={(char)('8'-i),0};
+        char file[2]={(char)(flipBoard?'H'-i:'A'+i),0};
+        char rank[2]={(char)(flipBoard?'1'+i:'8'-i),0};
         drawText(scene,file,BOARD_X+i*SQUARE+42,BOARD_Y+8*SQUARE+12,3,rgb(198,207,204));
         drawText(scene,rank,BOARD_X-27,BOARD_Y+i*SQUARE+43,3,rgb(198,207,204));
     }
@@ -179,6 +176,9 @@ int main() {
     chess::Game game;
     int screen=0, menuCursor=0;
     int cursor=52, selected=-1;
+    // Set from online match metadata when the authenticated Lichess player is Black.
+    // Offline games always keep White at the bottom.
+    bool onlineBlackPerspective=false;
     uint32_t previous=0;
     int frame=0;
     for(;;) {
@@ -199,10 +199,12 @@ int main() {
                 } else if(screen==2 || screen==3) {
                     if(pressed & ORBIS_PAD_BUTTON_CIRCLE) screen=0;
                 } else {
-                    if(pressed & ORBIS_PAD_BUTTON_UP) cursor=(cursor/8>0)?cursor-8:cursor;
-                    if(pressed & ORBIS_PAD_BUTTON_DOWN) cursor=(cursor/8<7)?cursor+8:cursor;
-                    if(pressed & ORBIS_PAD_BUTTON_LEFT) cursor=(cursor%8>0)?cursor-1:cursor;
-                    if(pressed & ORBIS_PAD_BUTTON_RIGHT) cursor=(cursor%8<7)?cursor+1:cursor;
+                    int viewCursor=onlineBlackPerspective?63-cursor:cursor;
+                    if(pressed & ORBIS_PAD_BUTTON_UP) viewCursor=(viewCursor/8>0)?viewCursor-8:viewCursor;
+                    if(pressed & ORBIS_PAD_BUTTON_DOWN) viewCursor=(viewCursor/8<7)?viewCursor+8:viewCursor;
+                    if(pressed & ORBIS_PAD_BUTTON_LEFT) viewCursor=(viewCursor%8>0)?viewCursor-1:viewCursor;
+                    if(pressed & ORBIS_PAD_BUTTON_RIGHT) viewCursor=(viewCursor%8<7)?viewCursor+1:viewCursor;
+                    cursor=onlineBlackPerspective?63-viewCursor:viewCursor;
                     if(pressed & ORBIS_PAD_BUTTON_CIRCLE) {
                         if(selected>=0) selected=-1;
                         else screen=0;
@@ -227,7 +229,7 @@ int main() {
         if(screen==0) renderStartup(scene,menuCursor);
         else if(screen==2) renderInfo(scene,false);
         else if(screen==3) renderInfo(scene,true);
-        else render(scene,game,cursor,selected);
+        else render(scene,game,cursor,selected,onlineBlackPerspective);
         scene->SubmitFlip(frame);
         scene->FrameWait(frame);
         scene->FrameBufferSwap();
