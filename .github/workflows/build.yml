@@ -61,9 +61,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y lld
-          echo "deb [arch=amd64 trusted=yes] https://old-releases.ubuntu.com/ubuntu focal main" | sudo tee /etc/apt/sources.list.d/focal-compat.list
-          sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/focal-compat.list" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
-          sudo apt-get install -y -o Dir::Etc::sourcelist="sources.list.d/focal-compat.list" -o Dir::Etc::sourceparts="-" libssl1.1
+          echo "deb [arch=amd64 trusted=yes] https://archive.debian.org/debian bullseye main" | sudo tee /etc/apt/sources.list.d/bullseye-compat.list
+          sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/bullseye-compat.list" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0" -o Acquire::Check-Valid-Until=false
+          sudo apt-get install -y -o Dir::Etc::sourcelist="sources.list.d/bullseye-compat.list" -o Dir::Etc::sourceparts="-" libssl1.1
           command -v ld.lld
           ldconfig -p | grep libssl.so.1.1
       - name: Generate original ICON0
