@@ -56,6 +56,11 @@ jobs:
           echo "OO_PS4_TOOLCHAIN=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
           echo "$TOOLCHAIN_DIR/bin/linux" >> "$GITHUB_PATH"
           chmod +x "$TOOLCHAIN_DIR"/bin/linux/*
+      - name: Install LLVM linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lld
+          command -v ld.lld
       - name: Generate original ICON0
         run: python3 tools/make_icon.py
       - name: Build native application and PKG
