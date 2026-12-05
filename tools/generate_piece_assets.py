@@ -2,6 +2,8 @@
 """Download the Cburnett chess SVGs and bake them into a startup-ready RGBA header."""
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+import time
 import cairosvg
 from PIL import Image
 from io import BytesIO
@@ -20,8 +22,19 @@ for symbol, suffix in NAMES:
     filename = f"Chess_{suffix}45.svg"
     url = f"https://commons.wikimedia.org/wiki/Special:Redirect/file/{filename}"
     req = Request(url, headers={"User-Agent": "ChessStation/0.1 (PS4 homebrew asset builder)"})
-    with urlopen(req, timeout=30) as response:
-        svg = response.read()
+    # Wikimedia may rate-limit CI runners. Retry transient responses with backoff.
+    for attempt in range(6):
+        try:
+            with urlopen(req, timeout=30) as response:
+                svg = response.read()
+            break
+        except (HTTPError, URLError, TimeoutError) as error:
+            if attempt == 5:
+                raise RuntimeError(f"Could not download {filename} after 6 attempts: {error}") from error
+            delay = min(2 ** attempt, 30)
+            print(f"Download failed for {filename} ({error}); retrying in {delay}s...", flush=True)
+            time.sleep(delay)
+    time.sleep(1)
     png = cairosvg.svg2png(bytestring=svg, output_width=SIZE, output_height=SIZE)
     image = Image.open(BytesIO(png)).convert("RGBA")
     raw = list(image.tobytes())
