@@ -29,6 +29,19 @@ Chess.com is intentionally not offered in this version. Lichess is the only supp
 - If Online is preferred but the Lichess account is disconnected or authorization has expired, show the startup screen and ask the user to reconnect; do not silently fail or block offline play.
 - The user can change this preference at any time in Settings.
 
+## Online match controls: resign and draw offers
+
+During an active Lichess match, show two clearly labelled controller-accessible actions in the side panel:
+
+- **RESIGN** — open a confirmation prompt before sending the resignation. Only send it after the player confirms. Show a clear result message after Lichess confirms the action.
+- **OFFER DRAW** — send a draw offer through the documented Lichess game API. Prevent repeated submissions while a request is pending, and show whether the offer was sent or could not be sent.
+
+When the opponent offers a draw, display a visible pop-up panel on the side of the chessboard (not over the board), with the message **DRAW OFFERED** and two actions: **ACCEPT DRAW** and **DECLINE**. Keep the notification visible until the player chooses or the offer is no longer valid. Accepting must use Lichess's documented response/action for the active game; declining dismisses the prompt and leaves the match running. If the opponent's offer is withdrawn or the game ends, dismiss the prompt automatically.
+
+Also show a small status message in the side panel when this player has an outstanding draw offer, such as **DRAW OFFER SENT — WAITING**. Do not treat a sent offer as an agreed draw; only show the game as drawn after Lichess confirms the result.
+
+These controls are online-match features. Do not display them as functional in the current offline-only test build. The local game may continue to use its existing reset/back controls.
+
 ## Online session rules
 
 - Only one active online match at a time.
