@@ -110,8 +110,8 @@ jobs:
       - name: Publish test release with installable PKG
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-test
-          name: ChessStation v0.1.0 Test Build
+          tag_name: v0.1.1-test
+          name: ChessStation v0.1.1 Test Build
           prerelease: true
           draft: false
           files: src/ChessStation/IV0000-CHES00001_00-CHESSSTATION0000.pkg
