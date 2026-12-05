@@ -1,4 +1,4 @@
-name: ChessStation build (scaffold)
+name: ChessStation native PS4 build
 
 on:
   workflow_dispatch:
@@ -8,16 +8,69 @@ on:
 permissions:
   contents: read
 
+env:
+  DOTNET_ROLL_FORWARD: Major
+
 jobs:
-  scaffold-check:
+  chess-core-tests:
+    name: Host chess rules tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Check project scaffold
+      - name: Compile chess core tests
         run: |
-          test -f README.md
-          test -f docs/ARCHITECTURE.md
-          test -f docs/ONLINE_BEHAVIOUR.md
-          echo "Scaffold checks passed."
-          echo "Native PS4 build is not enabled until a verified OpenOrbis target and PKG manifest are added."
+          g++ -std=c++17 -O2 -Wall -Wextra \
+            tests/chess_core_tests.cpp \
+            src/ChessStation/ChessStation/chess.cpp \
+            -o chess_core_tests
+      - name: Run chess core tests
+        run: ./chess_core_tests
+
+  build-ps4-pkg:
+    name: Build PS4 PKG (OpenOrbis)
+    needs: chess-core-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install .NET runtime for package tools
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 3.1.32
+      - name: Download pinned OpenOrbis toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            -o "$RUNNER_TEMP/openorbis.tar.gz"
+          mkdir -p "$RUNNER_TEMP/openorbis-unpack"
+          tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP/openorbis-unpack"
+          TOOLCHAIN_DIR="$(find "$RUNNER_TEMP/openorbis-unpack" -type f -path '*/bin/linux/create-fself' -print -quit | sed 's#/bin/linux/create-fself$##')"
+          if [ -z "$TOOLCHAIN_DIR" ]; then
+            echo "Could not locate OpenOrbis bin/linux/create-fself in the release archive."
+            find "$RUNNER_TEMP/openorbis-unpack" -maxdepth 4 -type f | head -80
+            exit 1
+          fi
+          echo "OO_PS4_TOOLCHAIN=$TOOLCHAIN_DIR" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN_DIR/bin/linux" >> "$GITHUB_PATH"
+          chmod +x "$TOOLCHAIN_DIR"/bin/linux/*
+      - name: Generate original ICON0
+        run: python3 tools/make_icon.py
+      - name: Build native application and PKG
+        run: |
+          set -euo pipefail
+          test -f "$OO_PS4_TOOLCHAIN/link.x"
+          test -f "$OO_PS4_TOOLCHAIN/samples/_common/graphics.cpp"
+          make -C src/ChessStation
+          PKG="src/ChessStation/IV0000-CHES00001_00-CHESSSTATION0000.pkg"
+          test -s "$PKG"
+          echo "Built package: $PKG"
+      - name: Upload PS4 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessStation-PS4-PKG
+          path: src/ChessStation/IV0000-CHES00001_00-CHESSSTATION0000.pkg
+          if-no-files-found: error
+          retention-days: 14
