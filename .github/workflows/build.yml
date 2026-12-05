@@ -34,10 +34,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install .NET runtime for package tools
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 3.1.32
+      - name: Check package-tool runtime
+        run: |
+          dotnet --list-runtimes
+          echo "Using the runner's installed .NET runtime with major-version roll-forward."
       - name: Download pinned OpenOrbis toolchain
         shell: bash
         run: |
