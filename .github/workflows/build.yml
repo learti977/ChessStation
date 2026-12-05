@@ -10,6 +10,7 @@ permissions:
 
 env:
   DOTNET_ROLL_FORWARD: Major
+  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
 
 jobs:
   chess-core-tests:
