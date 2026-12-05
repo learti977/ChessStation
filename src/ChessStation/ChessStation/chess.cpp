@@ -19,14 +19,10 @@ Game::Game() { reset(); }
 
 void Game::reset() {
     const char start[64] = {
-        'r','n','b','q','k','b','n','r',
-        'p','p','p','p','p','p','p','p',
-        '.','.','.','.','.','.','.','.',
-        '.','.','.','.','.','.','.','.',
-        '.','.','.','.','.','.','.','.',
-        '.','.','.','.','.','.','.','.',
-        'P','P','P','P','P','P','P','P',
-        'R','N','B','Q','K','B','N','R'
+        'r','n','b','q','k','b','n','r','p','p','p','p','p','p','p','p',
+        '.','.','.','.','.','.','.','.','.','.','.','.','.','.','.','.',
+        '.','.','.','.','.','.','.','.','.','.','.','.','.','.','.','.',
+        'P','P','P','P','P','P','P','P','R','N','B','Q','K','B','N','R'
     };
     for (int i = 0; i < 64; ++i) board_[i] = start[i];
     turn_ = Side::White;
@@ -99,12 +95,10 @@ std::vector<Move> Game::pseudoMovesFrom(int from) const {
         if (!inside(rr,cc)) return;
         const int to = sq(rr,cc);
         const char target = board_[to];
-        if (target != '.' && !isEnemy(target, turn_)) return;
+        if (target != '.' && (!isEnemy(target, turn_) || lowerPiece(target) == 'k')) return;
         Move m{from,to,0,ep,castle};
-        const bool promotes = kind == 'p' && (rr == 0 || rr == 7);
-        if (promotes) {
+        if (kind == 'p' && (rr == 0 || rr == 7))
             m.promotion = turn_ == Side::White ? 'Q' : 'q';
-        }
         moves.push_back(m);
     };
 
@@ -121,7 +115,7 @@ std::vector<Move> Game::pseudoMovesFrom(int from) const {
             const int rr = r + dir, cc = c + dc;
             if (!inside(rr,cc)) continue;
             const int to = sq(rr,cc);
-            if (isEnemy(board_[to], turn_)) add(rr,cc);
+            if (isEnemy(board_[to], turn_) && lowerPiece(board_[to]) != 'k') add(rr,cc);
             else if (to == enPassantSquare_) add(rr,cc,true);
         }
         return moves;
@@ -166,7 +160,8 @@ std::vector<Move> Game::pseudoMovesFrom(int from) const {
             const int to=sq(rr,cc);
             if (board_[to]=='.') moves.push_back({from,to});
             else {
-                if (isEnemy(board_[to],turn_)) moves.push_back({from,to});
+                if (isEnemy(board_[to],turn_) && lowerPiece(board_[to]) != 'k')
+                    moves.push_back({from,to});
                 break;
             }
             rr+=dirs[i][0]; cc+=dirs[i][1];
@@ -178,30 +173,24 @@ std::vector<Move> Game::pseudoMovesFrom(int from) const {
 void Game::applyUnchecked(const Move& m) {
     const char moving = board_[m.from];
     const char captured = board_[m.to];
-    const int oldEp = enPassantSquare_;
     enPassantSquare_ = -1;
-
     if (m.enPassant) board_[m.to + (turn_ == Side::White ? 8 : -8)] = '.';
     board_[m.to] = m.promotion ? m.promotion : moving;
     board_[m.from] = '.';
-
     if (m.castle) {
         if (m.to == 62) { board_[61]='R'; board_[63]='.'; }
         else if (m.to == 58) { board_[59]='R'; board_[56]='.'; }
         else if (m.to == 6) { board_[5]='r'; board_[7]='.'; }
         else if (m.to == 2) { board_[3]='r'; board_[0]='.'; }
     }
-
     if (moving == 'K') whiteKingSide_ = whiteQueenSide_ = false;
     if (moving == 'k') blackKingSide_ = blackQueenSide_ = false;
-    if (m.from == 63 || m.to == 63 || (captured=='R' && m.to==63)) whiteKingSide_ = false;
-    if (m.from == 56 || m.to == 56 || (captured=='R' && m.to==56)) whiteQueenSide_ = false;
-    if (m.from == 7 || m.to == 7 || (captured=='r' && m.to==7)) blackKingSide_ = false;
-    if (m.from == 0 || m.to == 0 || (captured=='r' && m.to==0)) blackQueenSide_ = false;
-
+    if (m.from == 63 || (captured=='R' && m.to==63)) whiteKingSide_ = false;
+    if (m.from == 56 || (captured=='R' && m.to==56)) whiteQueenSide_ = false;
+    if (m.from == 7 || (captured=='r' && m.to==7)) blackKingSide_ = false;
+    if (m.from == 0 || (captured=='r' && m.to==0)) blackQueenSide_ = false;
     if (lowerPiece(moving) == 'p' && std::abs(m.to - m.from) == 16)
         enPassantSquare_ = (m.to + m.from) / 2;
-    (void)oldEp;
     turn_ = turn_ == Side::White ? Side::Black : Side::White;
 }
 
